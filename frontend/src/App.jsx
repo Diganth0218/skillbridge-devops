@@ -65,7 +65,11 @@ export default function App() {
           {activeTab === 'matches' && <MatchesPage />}
           {activeTab === 'requests' && <RequestsPage />}
           {activeTab === 'profile' && (
-            <ProfilePage user={user} onProfileUpdated={(updated) => setUser(updated)} />
+            <ProfilePage
+              user={user}
+              onProfileUpdated={(updated) => setUser(updated)}
+              onAccountDeleted={handleLogout}
+            />
           )}
         </>
       )}

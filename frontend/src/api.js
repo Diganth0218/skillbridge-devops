@@ -35,6 +35,7 @@ export const api = {
   login: (body) => request('/api/auth/login', { method: 'POST', body: JSON.stringify(body) }),
   me: () => request('/api/auth/me'),
   updateProfile: (body) => request('/api/profile', { method: 'PUT', body: JSON.stringify(body) }),
+  deleteProfile: () => request('/api/profile', { method: 'DELETE' }),
   getStudents: (params = {}) => {
     const qs = new URLSearchParams();
     if (params.search) qs.set('search', params.search);
@@ -49,5 +50,6 @@ export const api = {
   updateRequestStatus: (id, status) =>
     request(`/api/requests/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   getAdminOverview: () => request('/api/admin/overview'),
+  deleteUserByAdmin: (id) => request(`/api/admin/users/${id}`, { method: 'DELETE' }),
   getHealth: () => request('/api/health'),
 };

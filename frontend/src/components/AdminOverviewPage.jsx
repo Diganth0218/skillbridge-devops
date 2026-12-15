@@ -1,28 +1,42 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 
 export default function AdminOverviewPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [confirmId, setConfirmId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+
+  const loadOverview = useCallback(async () => {
+    setError('');
+    try {
+      const res = await api.getAdminOverview();
+      setData(res);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    api
-      .getAdminOverview()
-      .then((res) => {
-        if (active) setData(res);
-      })
-      .catch((err) => {
-        if (active) setError(err.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    loadOverview();
+  }, [loadOverview]);
+
+  async function handleDeleteUser(id) {
+    setDeletingId(id);
+    setError('');
+    try {
+      await api.deleteUserByAdmin(id);
+      setConfirmId(null);
+      await loadOverview();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   if (loading) return <div className="container text-muted">Loading admin overview...</div>;
   if (error) return <div className="container alert alert-danger">{error}</div>;
@@ -82,6 +96,7 @@ export default function AdminOverviewPage() {
                   <th>Major</th>
                   <th>Skills Offered</th>
                   <th>Skills Wanted</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -101,6 +116,38 @@ export default function AdminOverviewPage() {
                     <td>{u.major || '-'}</td>
                     <td>{u.skillsOffered.map((s) => s.name).join(', ') || '-'}</td>
                     <td>{u.skillsWanted.map((s) => s.name).join(', ') || '-'}</td>
+                    <td>
+                      {u.role === 'admin' ? (
+                        <span className="text-muted small">Protected</span>
+                      ) : confirmId === u.id ? (
+                        <div className="d-flex gap-1">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-danger"
+                            disabled={deletingId === u.id}
+                            onClick={() => handleDeleteUser(u.id)}
+                          >
+                            {deletingId === u.id ? '...' : 'Confirm'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary"
+                            disabled={deletingId === u.id}
+                            onClick={() => setConfirmId(null)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger"
+                          onClick={() => setConfirmId(u.id)}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

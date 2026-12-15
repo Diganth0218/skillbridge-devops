@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const { User, PROFICIENCY_LEVELS, PRIORITY_LEVELS } = require('../models/User');
 const { requireAuth } = require('../middleware/auth');
 const { computeSkillMatches } = require('../utils/matching');
+const { deleteUserWithRequests } = require('../utils/userCleanup');
 
 const router = express.Router();
 
@@ -131,6 +132,19 @@ router.put('/profile', requireAuth, async (req, res) => {
     return res.json({ user: req.user.toSafeJSON() });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to update profile', details: err.message });
+  }
+});
+
+// Delete current student's own account and related learning requests
+router.delete('/profile', requireAuth, async (req, res) => {
+  try {
+    if (req.user.role === 'admin') {
+      return res.status(403).json({ error: 'Administrator accounts cannot self-delete' });
+    }
+    await deleteUserWithRequests(req.user._id);
+    return res.json({ message: 'Account deleted successfully' });
+  } catch (err) {
+    return res.status(500).json({ error: 'Failed to delete account', details: err.message });
   }
 });
 

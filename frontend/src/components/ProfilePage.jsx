@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 
-export default function ProfilePage({ user, onProfileUpdated }) {
+export default function ProfilePage({ user, onProfileUpdated, onAccountDeleted }) {
   const [name, setName] = useState(user.name || '');
   const [major, setMajor] = useState(user.major || '');
   const [year, setYear] = useState(user.year || '');
@@ -14,6 +14,8 @@ export default function ProfilePage({ user, onProfileUpdated }) {
   const [statusMsg, setStatusMsg] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   function addOfferedSkill() {
     if (!newOffer.name.trim()) return;
@@ -47,6 +49,18 @@ export default function ProfilePage({ user, onProfileUpdated }) {
       setError(err.message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDeleteAccount() {
+    setDeleting(true);
+    setError('');
+    try {
+      await api.deleteProfile();
+      onAccountDeleted();
+    } catch (err) {
+      setError(err.message);
+      setDeleting(false);
     }
   }
 
@@ -256,6 +270,46 @@ export default function ProfilePage({ user, onProfileUpdated }) {
           {saving ? 'Saving...' : 'Save Profile'}
         </button>
       </form>
+
+      <div className="card border-danger-subtle shadow-sm mt-5">
+        <div className="card-body d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+          <div>
+            <h5 className="card-title text-danger mb-1">Danger Zone</h5>
+            <p className="text-muted small mb-0">
+              Permanently delete your student account and remove your pending or past learning
+              requests.
+            </p>
+          </div>
+          {!confirmDelete ? (
+            <button
+              type="button"
+              className="btn btn-outline-danger"
+              onClick={() => setConfirmDelete(true)}
+            >
+              Delete My Account
+            </button>
+          ) : (
+            <div className="d-flex gap-2">
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={deleting}
+                onClick={handleDeleteAccount}
+              >
+                {deleting ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline-secondary"
+                disabled={deleting}
+                onClick={() => setConfirmDelete(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

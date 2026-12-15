@@ -179,4 +179,76 @@ describe('SkillBridge API integration tests', () => {
     expect(overview.body.summary.totalUsers).toBe(2);
     expect(overview.body.users).toHaveLength(2);
   });
+
+  it('allows a student to delete their own account and cleans up requests', async () => {
+    const aliceReg = await request(app).post('/api/auth/register').send({
+      name: 'Alice',
+      email: 'alice@test.edu',
+      password: 'Password123',
+    });
+    const bobReg = await request(app).post('/api/auth/register').send({
+      name: 'Bob',
+      email: 'bob@test.edu',
+      password: 'Password123',
+    });
+
+    await request(app)
+      .post('/api/requests')
+      .set('Authorization', `Bearer ${aliceReg.body.token}`)
+      .send({ recipientId: bobReg.body.user.id, skillName: 'Python' });
+
+    const del = await request(app)
+      .delete('/api/profile')
+      .set('Authorization', `Bearer ${aliceReg.body.token}`);
+    expect(del.status).toBe(200);
+
+    expect(await User.findById(aliceReg.body.user.id)).toBeNull();
+    expect(await LearningRequest.countDocuments()).toBe(0);
+
+    const loginAfter = await request(app).post('/api/auth/login').send({
+      email: 'alice@test.edu',
+      password: 'Password123',
+    });
+    expect(loginAfter.status).toBe(401);
+  });
+
+  it('allows admin to delete student accounts while protecting admin accounts', async () => {
+    const studentReg = await request(app).post('/api/auth/register').send({
+      name: 'Temp Student',
+      email: 'temp@test.edu',
+      password: 'Password123',
+    });
+
+    const passwordHash = await bcrypt.hash('Admin123!', 10);
+    const adminUser = await User.create({
+      name: 'Admin',
+      email: 'admin@test.edu',
+      passwordHash,
+      role: 'admin',
+    });
+
+    const adminLogin = await request(app).post('/api/auth/login').send({
+      email: 'admin@test.edu',
+      password: 'Admin123!',
+    });
+
+    // Student cannot call admin delete
+    const forbidden = await request(app)
+      .delete(`/api/admin/users/${studentReg.body.user.id}`)
+      .set('Authorization', `Bearer ${studentReg.body.token}`);
+    expect(forbidden.status).toBe(403);
+
+    // Admin cannot delete admin account
+    const protectAdmin = await request(app)
+      .delete(`/api/admin/users/${adminUser._id}`)
+      .set('Authorization', `Bearer ${adminLogin.body.token}`);
+    expect(protectAdmin.status).toBe(400);
+
+    // Admin deletes student
+    const deleted = await request(app)
+      .delete(`/api/admin/users/${studentReg.body.user.id}`)
+      .set('Authorization', `Bearer ${adminLogin.body.token}`);
+    expect(deleted.status).toBe(200);
+    expect(await User.findById(studentReg.body.user.id)).toBeNull();
+  });
 });
