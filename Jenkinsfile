@@ -21,19 +21,23 @@ pipeline {
 
         stage('Install & Lint') {
             steps {
-                bat '''
-                    cd backend && npm ci && npm run lint
-                    cd ../frontend && npm ci && npm run lint
-                '''
+                dir('backend') {
+                    bat 'call npm ci && call npm run lint'
+                }
+                dir('frontend') {
+                    bat 'call npm ci && call npm run lint'
+                }
             }
         }
 
         stage('Automated Tests & Frontend Build') {
             steps {
-                bat '''
-                    cd backend && npm test
-                    cd ../frontend && npm run build
-                '''
+                dir('backend') {
+                    bat 'call npm test'
+                }
+                dir('frontend') {
+                    bat 'call npm run build'
+                }
             }
         }
 
@@ -91,7 +95,13 @@ pipeline {
         stage('Ansible Local Deployment') {
             steps {
                 bat """
-                    wsl ansible-playbook -i ansible/inventory.ini ansible/deploy.yml -e "image_tag=${IMAGE_TAG}"
+                    docker build -t skillbridge-ansible:latest -f ansible/Dockerfile ansible
+                    docker run --rm ^
+                      --add-host=host.docker.internal:host-gateway ^
+                      -v /var/run/docker.sock:/var/run/docker.sock ^
+                      -v "%cd%:/workspace" ^
+                      skillbridge-ansible:latest ^
+                      ansible-playbook -i ansible/inventory.ini ansible/deploy.yml -e image_tag=${IMAGE_TAG} -e health_url=http://host.docker.internal:5000/api/health
                 """
             }
         }

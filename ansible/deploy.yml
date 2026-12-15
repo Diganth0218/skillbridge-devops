@@ -11,6 +11,7 @@
     mongo_uri: "mongodb://skillbridge-mongo:27017/skillbridge"
     jwt_secret: "skillbridge-demo-jwt-secret"
     auto_seed: "true"
+    health_url: "http://127.0.0.1:{{ host_port }}/api/health"
 
   tasks:
     - name: Ensure Docker network exists
@@ -49,7 +50,7 @@
 
     - name: Wait for SkillBridge health endpoint to report ready
       ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ host_port }}/api/health"
+        url: "{{ health_url }}"
         method: GET
         status_code: 200
         return_content: true
