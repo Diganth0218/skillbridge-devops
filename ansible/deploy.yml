@@ -1,0 +1,67 @@
+---
+- name: Deploy SkillBridge containerized application locally
+  hosts: local
+  gather_facts: false
+  vars:
+    app_name: skillbridge-app
+    image_name: skillbridge-app
+    image_tag: latest
+    network_name: skillbridge-net
+    host_port: 5000
+    mongo_uri: "mongodb://skillbridge-mongo:27017/skillbridge"
+    jwt_secret: "skillbridge-demo-jwt-secret"
+    auto_seed: "true"
+
+  tasks:
+    - name: Ensure Docker network exists
+      ansible.builtin.command:
+        cmd: "docker network inspect {{ network_name }}"
+      register: net_check
+      failed_when: false
+      changed_when: false
+
+    - name: Create Docker network if missing
+      ansible.builtin.command:
+        cmd: "docker network create {{ network_name }}"
+      when: net_check.rc != 0
+
+    - name: Stop and remove any previous SkillBridge app container
+      ansible.builtin.command:
+        cmd: "docker rm -f {{ app_name }}"
+      register: rm_result
+      failed_when: false
+      changed_when: rm_result.rc == 0
+
+    - name: Start SkillBridge application container
+      ansible.builtin.command:
+        cmd: >
+          docker run -d
+          --name {{ app_name }}
+          --restart unless-stopped
+          --network {{ network_name }}
+          -p {{ host_port }}:5000
+          -e PORT=5000
+          -e MONGO_URI={{ mongo_uri }}
+          -e JWT_SECRET={{ jwt_secret }}
+          -e AUTO_SEED={{ auto_seed }}
+          {{ image_name }}:{{ image_tag }}
+      changed_when: true
+
+    - name: Wait for SkillBridge health endpoint to report ready
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ host_port }}/api/health"
+        method: GET
+        status_code: 200
+        return_content: true
+      register: health_check
+      retries: 12
+      delay: 3
+      until: health_check.status == 200
+
+    - name: Verify health payload status is ok
+      ansible.builtin.assert:
+        that:
+          - health_check.json.status == 'ok'
+          - health_check.json.database == 'connected'
+        fail_msg: "SkillBridge health check failed: {{ health_check.content }}"
+        success_msg: "SkillBridge deployed and healthy on port {{ host_port }}"
