@@ -49,10 +49,12 @@ function createApp() {
   app.use('/api/requests', requestRoutes);
   app.use('/api/admin', adminRoutes);
 
-  // Serve built React frontend in unified container / production
+  // Serve built React frontend in unified container / production.
+  // On Vercel the frontend is served as static output and only /api hits
+  // this app as a serverless function, so skip static serving there.
   const frontendDist =
     process.env.FRONTEND_DIST_PATH || path.resolve(__dirname, '../../frontend/dist');
-  if (fs.existsSync(frontendDist)) {
+  if (!process.env.VERCEL && fs.existsSync(frontendDist)) {
     app.use(express.static(frontendDist));
     app.get(/^(?!\/api|\/metrics).*/, (_req, res) => {
       res.sendFile(path.join(frontendDist, 'index.html'));

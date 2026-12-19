@@ -1,0 +1,8 @@
+.git
+.vercel
+resources
+*.pdf
+**/node_modules
+frontend/dist
+backend/tests
+coverage
