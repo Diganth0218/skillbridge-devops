@@ -1,5 +1,6 @@
 .git
 .vercel
+Dockerfile
 resources
 *.pdf
 **/node_modules
